@@ -25,6 +25,11 @@ export interface PricingCoupon {
   minOrderAmount: number | null;
   maxUses: number | null;
   usedCount: number;
+  // Uses allowed per shopper (account or email); null/undefined = no limit
+  maxUsesPerCustomer?: number | null;
+  // This shopper's earlier orders with the code (not counting cancelled ones).
+  // Undefined when the shopper isn't known yet (guest before checkout).
+  usedByShopper?: number;
   startsAt: Date | null;
   expiresAt: Date | null;
   isActive: boolean;
@@ -59,7 +64,14 @@ export interface PricingInput {
   now: Date;
 }
 
-export type CouponProblem = 'NOT_FOUND' | 'INACTIVE' | 'NOT_STARTED' | 'EXPIRED' | 'USED_UP' | 'MIN_ORDER';
+export type CouponProblem =
+  | 'NOT_FOUND'
+  | 'INACTIVE'
+  | 'NOT_STARTED'
+  | 'EXPIRED'
+  | 'USED_UP'
+  | 'ALREADY_USED'
+  | 'MIN_ORDER';
 export type TaxStatus = 'INCLUDED' | 'NOT_APPLICABLE' | 'CALCULATED_AT_CHECKOUT';
 
 export interface PricedLine {
@@ -132,6 +144,7 @@ export const COUPON_MESSAGES: Record<Exclude<CouponProblem, 'MIN_ORDER'>, string
   NOT_STARTED: "This code isn't active yet.",
   EXPIRED: 'This code has expired.',
   USED_UP: 'This code has reached its usage limit.',
+  ALREADY_USED: "You've already used this code.",
 };
 
 export function couponProblem(
@@ -145,6 +158,13 @@ export function couponProblem(
   if (coupon.expiresAt && coupon.expiresAt <= now) return { reason: 'EXPIRED', message: COUPON_MESSAGES.EXPIRED };
   if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) {
     return { reason: 'USED_UP', message: COUPON_MESSAGES.USED_UP };
+  }
+  if (
+    coupon.maxUsesPerCustomer != null &&
+    coupon.usedByShopper !== undefined &&
+    coupon.usedByShopper >= coupon.maxUsesPerCustomer
+  ) {
+    return { reason: 'ALREADY_USED', message: COUPON_MESSAGES.ALREADY_USED };
   }
   if (coupon.minOrderAmount !== null && subtotalAud < coupon.minOrderAmount) {
     return {

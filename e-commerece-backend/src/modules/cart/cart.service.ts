@@ -162,6 +162,8 @@ export class CartService {
       shippingRateId: options.shippingRateId,
       couponCode,
       estimateShipping: true,
+      // Signed-in shoppers hear about a per-customer limit now; guests at checkout
+      shopper: { customerId: ctx.customerId },
     });
     const priced = this.pricing.calculate(pricingLines(row), pricingCtx);
     if (!priced.coupon?.valid) throw new BadRequestException(priced.coupon?.message ?? 'This code is not valid');
@@ -247,6 +249,7 @@ export class CartService {
       shippingRateId: options.shippingRateId,
       couponCode: row?.couponCode,
       estimateShipping: true,
+      shopper: { customerId: row?.customerId },
     });
     return buildCartView(row, this.pricing.calculate(pricingLines(row), pricingCtx), pricingCtx, notice);
   }

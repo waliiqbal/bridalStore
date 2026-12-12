@@ -9,7 +9,7 @@ import { OrderLifecycleService } from '../orders/order-lifecycle.service.js';
 import { CHANGED_BY, formatOrderNumber, reservationExpiry } from '../orders/order-rules.js';
 import { customerOrderView, ORDER_DETAIL_SELECT } from '../orders/order-view.js';
 import { availabilityChanged, reserveStock } from '../orders/stock.js';
-import { shippingOptionsFor, type PricingResult } from '../pricing/pricing.js';
+import { COUPON_MESSAGES, shippingOptionsFor, type PricingResult } from '../pricing/pricing.js';
 import { PaymentConfigService } from '../payments/payment-config.service.js';
 import { PricingService, type PricingContext } from '../pricing/pricing.service.js';
 import type { CheckoutDto } from './dto/checkout.dto.js';
@@ -149,6 +149,21 @@ export class CheckoutService {
               throw new CheckoutProblems([
                 { code: 'COUPON_INVALID', message: 'This code has just reached its usage limit.' },
               ]);
+            }
+            // Count again now that the UPDATE above holds the coupon row: a second checkout by the
+            // same shopper waits here until this one finishes, so both can't slip under the limit.
+            const limited = pricingCtx.coupon;
+            if (limited?.maxUsesPerCustomer != null) {
+              const used = await this.pricing.countShopperUses(
+                limited,
+                { customerId: customer?.id, email },
+                tx,
+              );
+              if (used !== undefined && used >= limited.maxUsesPerCustomer) {
+                throw new CheckoutProblems([
+                  { code: 'COUPON_INVALID', message: COUPON_MESSAGES.ALREADY_USED },
+                ]);
+              }
             }
           }
 
@@ -307,6 +322,7 @@ export class CheckoutService {
         country: address?.countryCode,
         shippingRateId: dto.shippingRateId,
         couponCode: dto.couponCode === undefined ? cart?.couponCode : dto.couponCode,
+        shopper: { customerId: customer?.id, email },
       },
       db,
     );

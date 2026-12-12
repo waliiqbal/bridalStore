@@ -493,6 +493,8 @@ model Coupon {
   value          Int        @default(0)
   minOrderAmount Int? // AUD cents
   maxUses        Int?
+  // How many times one shopper (same account or same email) may use it; null = no limit
+  maxUsesPerCustomer Int?
   usedCount      Int        @default(0)
   startsAt       DateTime?
   expiresAt      DateTime?

@@ -21,6 +21,14 @@ export interface PricingRequest {
   couponCode?: string | null;
   // No rate chosen: estimate with the cheapest rate of the zone (cart page)
   estimateShipping?: boolean;
+  // Who is buying, for per-shopper coupon limits. Unknown guests are checked at checkout.
+  shopper?: CouponShopper;
+}
+
+export interface CouponShopper {
+  customerId?: string | null;
+  // Normalised (trimmed, lower case), as stored on orders
+  email?: string | null;
 }
 
 export type ShippingProblem = 'NO_SHIPPING_TO_COUNTRY' | 'RATE_NOT_AVAILABLE' | null;
@@ -45,6 +53,7 @@ const COUPON_SELECT = {
   value: true,
   minOrderAmount: true,
   maxUses: true,
+  maxUsesPerCustomer: true,
   usedCount: true,
   startsAt: true,
   expiresAt: true,
@@ -131,8 +140,19 @@ export class PricingService {
       shippingIsEstimate,
       shippingProblem,
       couponCode,
-      coupon,
+      coupon: coupon
+        ? { ...coupon, usedByShopper: await countShopperUses(db, coupon, request.shopper) }
+        : null,
     };
+  }
+
+  /** This shopper's uses of the code; undefined when there is no limit or no shopper yet. */
+  countShopperUses(
+    coupon: { id: string; maxUsesPerCustomer?: number | null },
+    shopper: CouponShopper | undefined,
+    db: PrismaService | Prisma.TransactionClient = this.prisma,
+  ): Promise<number | undefined> {
+    return countShopperUses(db, coupon, shopper);
   }
 
   calculate(lines: PricingLineInput[], ctx: PricingContext, now = new Date()): PricingResult {
@@ -148,4 +168,21 @@ export class PricingService {
       now,
     });
   }
+}
+
+// Orders by the same account OR the same email count, so signing out (or checking out as a guest
+// with the account's email) doesn't reset the limit. Cancelled orders gave their use back.
+async function countShopperUses(
+  db: PrismaService | Prisma.TransactionClient,
+  coupon: { id: string; maxUsesPerCustomer?: number | null },
+  shopper: CouponShopper | undefined,
+): Promise<number | undefined> {
+  if (coupon.maxUsesPerCustomer == null) return undefined;
+  const who: Prisma.OrderWhereInput[] = [];
+  if (shopper?.customerId) who.push({ customerId: shopper.customerId });
+  if (shopper?.email) who.push({ email: shopper.email });
+  if (!who.length) return undefined;
+  return db.order.count({
+    where: { couponId: coupon.id, status: { not: 'CANCELLED' }, OR: who },
+  });
 }

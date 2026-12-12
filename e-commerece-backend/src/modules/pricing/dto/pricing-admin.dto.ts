@@ -76,6 +76,12 @@ export class CreateCouponDto {
   @Min(1)
   maxUses?: number | null;
 
+  // Uses per shopper (same account or email). 1 = "once per customer"; empty = no limit
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxUsesPerCustomer?: number | null;
+
   @IsOptional()
   @Type(() => Date)
   @IsDate()

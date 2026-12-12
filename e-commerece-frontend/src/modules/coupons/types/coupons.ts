@@ -19,6 +19,8 @@ export interface AdminCoupon {
   minOrderAmount: number | null;
   // How many times in total it can be used
   maxUses: number | null;
+  // How many times one customer (same account or email) can use it
+  maxUsesPerCustomer: number | null;
   usedCount: number;
   startsAt: string | null;
   expiresAt: string | null;
@@ -37,6 +39,7 @@ export interface CouponInput {
   value: number;
   minOrderAmount: number | null;
   maxUses: number | null;
+  maxUsesPerCustomer: number | null;
   startsAt: string | null;
   expiresAt: string | null;
   isActive: boolean;

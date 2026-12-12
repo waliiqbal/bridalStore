@@ -16,7 +16,7 @@ const TYPES: { value: CouponType; label: string; hint: string }[] = [
   { value: "FREE_SHIPPING", label: "Free shipping", hint: "Shipping costs nothing" },
 ];
 
-type Errors = Partial<Record<"code" | "value" | "maxUses" | "dates", string>>;
+type Errors = Partial<Record<"code" | "value" | "maxUses" | "perCustomer" | "dates", string>>;
 
 // Make a discount code, or change one. Amounts are in Australian dollars.
 export function CouponModal({
@@ -35,6 +35,9 @@ export function CouponModal({
   const [amount, setAmount] = useState<number | null>(coupon?.type === "FIXED_AMOUNT" ? coupon.value : null);
   const [minOrder, setMinOrder] = useState<number | null>(coupon?.minOrderAmount ?? null);
   const [maxUses, setMaxUses] = useState(coupon?.maxUses ? String(coupon.maxUses) : "");
+  const [perCustomer, setPerCustomer] = useState(
+    coupon?.maxUsesPerCustomer ? String(coupon.maxUsesPerCustomer) : "",
+  );
   const [starts, setStarts] = useState(dayToInput(coupon?.startsAt ?? null));
   const [ends, setEnds] = useState(dayToInput(coupon?.expiresAt ?? null));
   const [active, setActive] = useState(coupon?.isActive ?? true);
@@ -54,6 +57,10 @@ export function CouponModal({
     if (type === "FIXED_AMOUNT" && (!amount || amount < 1)) found.value = "Enter how much money to take off.";
     if (maxUses.trim() && !(/^\d+$/.test(maxUses.trim()) && +maxUses >= 1))
       found.maxUses = "Enter a whole number, or leave it empty.";
+    if (perCustomer.trim() && !(/^\d+$/.test(perCustomer.trim()) && +perCustomer >= 1))
+      found.perCustomer = "Enter a whole number, or leave it empty.";
+    else if (perCustomer.trim() && maxUses.trim() && +perCustomer > +maxUses)
+      found.perCustomer = "This can't be more than the total number of uses.";
     if (starts && ends && ends < starts) found.dates = "The last day can't be before the first day.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -65,6 +72,7 @@ export function CouponModal({
         value: type === "PERCENTAGE" ? Number(percent) : type === "FIXED_AMOUNT" ? (amount ?? 0) : 0,
         minOrderAmount: minOrder && minOrder > 0 ? minOrder : null,
         maxUses: maxUses.trim() ? Number(maxUses) : null,
+        maxUsesPerCustomer: perCustomer.trim() ? Number(perCustomer) : null,
         startsAt: startOfDay(starts),
         expiresAt: endOfDay(ends),
         isActive: active,
@@ -205,6 +213,23 @@ export function CouponModal({
                 clear("maxUses");
               }}
               aria-invalid={!!errors.maxUses}
+            />
+          </Field>
+          <Field
+            label="Times each customer can use it"
+            htmlFor="coupon-per-customer"
+            error={errors.perCustomer}
+            hint="Optional. 1 means once per customer, good for welcome codes. Leave empty for no limit."
+          >
+            <Input
+              id="coupon-per-customer"
+              inputMode="numeric"
+              value={perCustomer}
+              onChange={(event) => {
+                setPerCustomer(event.target.value);
+                clear("perCustomer");
+              }}
+              aria-invalid={!!errors.perCustomer}
             />
           </Field>
           <Field

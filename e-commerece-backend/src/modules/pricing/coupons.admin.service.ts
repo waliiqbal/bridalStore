@@ -13,6 +13,7 @@ const SELECT = {
   value: true,
   minOrderAmount: true,
   maxUses: true,
+  maxUsesPerCustomer: true,
   usedCount: true,
   startsAt: true,
   expiresAt: true,
@@ -101,6 +102,7 @@ function validateCoupon(c: {
   type: CouponType;
   value: number;
   maxUses?: number | null;
+  maxUsesPerCustomer?: number | null;
   usedCount: number;
   startsAt?: Date | null;
   expiresAt?: Date | null;
@@ -113,6 +115,9 @@ function validateCoupon(c: {
   }
   if (c.startsAt && c.expiresAt && c.startsAt >= c.expiresAt) {
     throw new BadRequestException('The end date must be after the start date');
+  }
+  if (c.maxUses != null && c.maxUsesPerCustomer != null && c.maxUsesPerCustomer > c.maxUses) {
+    throw new BadRequestException('Uses per customer cannot be more than the total number of uses');
   }
   if (c.maxUses != null && c.maxUses < c.usedCount) {
     throw new BadRequestException(`This code has already been used ${c.usedCount} times`);
