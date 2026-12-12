@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { sessionCookieOptions } from '../../common/cookies.js';
 import type { Env } from '../../config/env.validation.js';
@@ -15,12 +16,17 @@ import { AddCartItemDto, ApplyCouponDto, CartQueryDto, UpdateCartItemDto } from 
 
 export const CART_COOKIE = 'cart_token';
 
+const MINUTE = 60_000;
+
 /**
  * Works for guests (cart cookie) and signed-in customers. Every endpoint
  * accepts ?currency=&country=&shippingRateId= and returns the full priced cart.
  */
 @Controller('cart')
 @CustomerAuth('optional')
+// Per IP. Generous for normal shopping; stops scripts from creating carts in bulk.
+@UseGuards(ThrottlerGuard)
+@Throttle({ default: { limit: 120, ttl: MINUTE } })
 export class CartController {
   constructor(
     private readonly cart: CartService,
@@ -72,8 +78,10 @@ export class CartController {
   }
 
   // 400 with the reason (expired, minimum spend...) when the code can't be used
+  // Low limit so discount codes can't be found by trying thousands of guesses
   @Post('coupon')
   @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: MINUTE } })
   async applyCoupon(
     @Cookie(CART_COOKIE) token: string | undefined,
     @CurrentCustomer() customer: CustomerProfile | undefined,
