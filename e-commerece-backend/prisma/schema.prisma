@@ -123,6 +123,8 @@ model AdminUser {
   name         String
   role         AdminRole @default(STAFF)
   isActive     Boolean   @default(true)
+  // Part of every admin session token; signing out bumps it, which ends all of this admin's sessions
+  sessionVersion Int     @default(0)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

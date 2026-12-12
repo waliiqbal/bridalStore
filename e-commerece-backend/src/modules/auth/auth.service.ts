@@ -60,6 +60,7 @@ export class AuthService {
     const payload: AdminJwtPayload = {
       sub: admin.id,
       role: admin.role,
+      sv: admin.sessionVersion,
       scope: 'admin',
     };
     const token = await this.jwt.signAsync(payload);
@@ -78,11 +79,24 @@ export class AuthService {
 
     const admin = await this.prisma.adminUser.findUnique({
       where: { id: payload.sub },
-      select: { ...PROFILE_SELECT, isActive: true },
+      select: { ...PROFILE_SELECT, isActive: true, sessionVersion: true },
     });
-    if (!admin?.isActive) return null;
+    // Tokens from before a sign-out (or from before sessionVersion existed) no longer work
+    if (!admin?.isActive || admin.sessionVersion !== payload.sv) return null;
 
-    const { isActive: _, ...profile } = admin;
+    const { isActive: _, sessionVersion: _sv, ...profile } = admin;
     return profile;
+  }
+
+  /**
+   * Signing out ends every session of this admin (all devices), so a copied
+   * or stolen token stops working at once instead of at its expiry date.
+   */
+  async signOutEverywhere(adminId: string): Promise<void> {
+    await this.prisma.adminUser.update({
+      where: { id: adminId },
+      data: { sessionVersion: { increment: 1 } },
+      select: { id: true },
+    });
   }
 }

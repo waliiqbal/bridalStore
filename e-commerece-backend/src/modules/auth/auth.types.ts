@@ -5,6 +5,8 @@ export const ADMIN_COOKIE = 'admin_token';
 export interface AdminJwtPayload {
   sub: string;
   role: AdminRole;
+  // AdminUser.sessionVersion at sign-in; signing out bumps it
+  sv: number;
   scope: 'admin';
 }
 
