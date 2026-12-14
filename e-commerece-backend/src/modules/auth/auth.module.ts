@@ -22,8 +22,11 @@ const DAY_SECONDS = 24 * 60 * 60;
       useFactory: (config: ConfigService<Env, true>) => ({
         secret: config.get('JWT_SECRET', { infer: true }),
         signOptions: {
+          algorithm: 'HS256',
           expiresIn: config.get('ADMIN_SESSION_DAYS', { infer: true }) * DAY_SECONDS,
         },
+        // Only accept the algorithm we sign with
+        verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
     CartModule,
@@ -40,8 +43,10 @@ const DAY_SECONDS = 24 * 60 * 60;
         new JwtService({
           secret: config.get('CUSTOMER_JWT_SECRET', { infer: true }),
           signOptions: {
+            algorithm: 'HS256',
             expiresIn: config.get('CUSTOMER_SESSION_DAYS', { infer: true }) * DAY_SECONDS,
           },
+          verifyOptions: { algorithms: ['HS256'] },
         }),
     },
     { provide: APP_GUARD, useClass: AdminGuard },

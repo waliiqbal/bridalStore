@@ -147,6 +147,7 @@ describe('calculatePricing — coupons', () => {
       [{ startsAt: new Date(NOW.getTime() + 1000) }, 'NOT_STARTED', /isn't active yet/],
       [{ expiresAt: NOW }, 'EXPIRED', /expired/],
       [{ maxUses: 5, usedCount: 5 }, 'USED_UP', /usage limit/],
+      [{ maxUsesPerCustomer: 1, usedByShopper: 1 }, 'ALREADY_USED', /already used this code/],
       [{ minOrderAmount: 50000 }, 'MIN_ORDER', /Spend A\$500 or more/],
     ];
     for (const [overrides, reason, message] of cases) {
@@ -155,6 +156,17 @@ describe('calculatePricing — coupons', () => {
       expect(r.coupon?.message).toMatch(message);
       expect(r.discount.amount).toBe(0);
     }
+  });
+
+  it('limits uses per shopper only when the shopper is known', () => {
+    const once = { maxUsesPerCustomer: 1 };
+    // Guest before checkout: not known yet, so the code is accepted (checked again at checkout)
+    expect(couponProblem(coupon(once), 50000, NOW)).toBeNull();
+    expect(couponProblem(coupon({ ...once, usedByShopper: 0 }), 50000, NOW)).toBeNull();
+    expect(couponProblem(coupon({ ...once, usedByShopper: 1 }), 50000, NOW)?.reason).toBe('ALREADY_USED');
+    expect(couponProblem(coupon({ maxUsesPerCustomer: 3, usedByShopper: 2 }), 50000, NOW)).toBeNull();
+    // No per-shopper limit: earlier uses don't matter
+    expect(couponProblem(coupon({ usedByShopper: 9 }), 50000, NOW)).toBeNull();
   });
 
   it('compares the minimum order with the AUD subtotal, whatever the currency', () => {

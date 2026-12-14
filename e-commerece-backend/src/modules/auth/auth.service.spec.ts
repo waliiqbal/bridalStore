@@ -1,6 +1,6 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import type { JwtService } from '@nestjs/jwt';
-import { hashPassword, verifyPassword } from '../../common/password.js';
+import { hashPassword } from '../../common/password.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthService } from './auth.service.js';
 
@@ -19,6 +19,7 @@ describe('AuthService.login', () => {
     name: 'Owner',
     role: 'OWNER',
     isActive: true,
+    sessionVersion: 3,
     lastLoginAt: null,
     passwordHash,
     ...overrides,
@@ -64,6 +65,7 @@ describe('AuthService.login', () => {
     expect(signAsync).toHaveBeenCalledWith({
       sub: 'admin_1',
       role: 'OWNER',
+      sv: 3,
       scope: 'admin',
     });
     expect(result.token).toBe('signed.jwt.token');
@@ -97,5 +99,48 @@ describe('AuthService.login', () => {
     );
     expect(update).not.toHaveBeenCalled();
     expect(signAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService sessions', () => {
+  const profile = { id: 'admin_1', email: 'owner@example.com', name: 'Owner', role: 'OWNER', lastLoginAt: null };
+  let findUnique: ReturnType<typeof vi.fn>;
+  let update: ReturnType<typeof vi.fn>;
+  let verifyAsync: ReturnType<typeof vi.fn>;
+  let service: AuthService;
+
+  beforeEach(() => {
+    findUnique = vi.fn();
+    update = vi.fn().mockResolvedValue({ id: 'admin_1' });
+    verifyAsync = vi.fn();
+    service = new AuthService(
+      { adminUser: { findUnique, update } } as unknown as PrismaService,
+      { verifyAsync } as unknown as JwtService,
+    );
+  });
+
+  it('accepts a token whose session version is current', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'admin_1', role: 'OWNER', sv: 2, scope: 'admin' });
+    findUnique.mockResolvedValue({ ...profile, isActive: true, sessionVersion: 2 });
+    await expect(service.verifyToken('t')).resolves.toEqual(profile);
+  });
+
+  it('rejects a token from before a sign-out', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'admin_1', role: 'OWNER', sv: 1, scope: 'admin' });
+    findUnique.mockResolvedValue({ ...profile, isActive: true, sessionVersion: 2 });
+    await expect(service.verifyToken('t')).resolves.toBeNull();
+  });
+
+  it('rejects an older token that has no session version', async () => {
+    verifyAsync.mockResolvedValue({ sub: 'admin_1', role: 'OWNER', scope: 'admin' });
+    findUnique.mockResolvedValue({ ...profile, isActive: true, sessionVersion: 0 });
+    await expect(service.verifyToken('t')).resolves.toBeNull();
+  });
+
+  it('signing out bumps the session version', async () => {
+    await service.signOutEverywhere('admin_1');
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'admin_1' }, data: { sessionVersion: { increment: 1 } } }),
+    );
   });
 });

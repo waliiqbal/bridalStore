@@ -34,6 +34,8 @@ export function couponDetails(coupon: AdminCoupon): string {
       ? `Used ${coupon.usedCount} ${coupon.usedCount === 1 ? "time" : "times"}`
       : `Used ${coupon.usedCount} of ${coupon.maxUses}`,
   );
+  if (coupon.maxUsesPerCustomer === 1) parts.push("once per customer");
+  else if (coupon.maxUsesPerCustomer) parts.push(`${coupon.maxUsesPerCustomer} times per customer`);
   if (coupon.startsAt) parts.push(`from ${formatDate(coupon.startsAt)}`);
   if (coupon.expiresAt) parts.push(`until ${formatDate(coupon.expiresAt)}`);
   return parts.join(" · ");

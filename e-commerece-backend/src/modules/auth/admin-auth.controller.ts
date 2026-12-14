@@ -33,7 +33,11 @@ export class AdminAuthController {
 
   @Post('logout')
   @HttpCode(200)
-  logout(@Res({ passthrough: true }) res: Response): { success: true } {
+  async logout(
+    @CurrentAdmin() admin: AdminProfile,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ success: true }> {
+    await this.auth.signOutEverywhere(admin.id);
     res.clearCookie(ADMIN_COOKIE, sessionCookieOptions(this.production()));
     return { success: true };
   }
