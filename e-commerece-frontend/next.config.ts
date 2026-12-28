@@ -32,8 +32,15 @@ const nextConfig: NextConfig = {
     return apiProxyTarget ? [{ source: "/api/:path*", destination: `${apiProxyTarget}/:path*` }] : [];
   },
   images: {
-    // Uploaded product, category and banner pictures are served by Cloudinary
-    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
+    // Where uploaded pictures can come from: Cloudinary (testing site), the API's own /uploads
+    // folder (STORAGE_DRIVER=local), and Cloudflare R2 (live site): the shop's own image domain,
+    // plus the temporary r2.dev address until every link has moved to that domain.
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com" },
+      { protocol: "https", hostname: "api.malikahbridalstudio.com", pathname: "/uploads/**" },
+      { protocol: "https", hostname: "images.malikahbridalstudio.com" },
+      { protocol: "https", hostname: "**.r2.dev" },
+    ],
     // Smaller files for browsers that support them (AVIF, then WebP), original format otherwise.
     // Measured: a few percent smaller than WebP on our flat sample art, usually far more on photos.
     formats: ["image/avif", "image/webp"],
