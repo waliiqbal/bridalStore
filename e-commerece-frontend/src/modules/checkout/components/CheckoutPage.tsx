@@ -25,6 +25,8 @@ import { useCart } from "@/modules/cart/components/CartProvider";
 import { CartSummary } from "@/modules/cart/components/CartSummary";
 import { CouponForm } from "@/modules/cart/components/CouponForm";
 import { EmptyBag } from "@/modules/cart/components/EmptyBag";
+import { PaymentsClosedNote } from "@/modules/cart/components/CheckoutLink";
+import { usePaymentsOpen } from "../hooks/usePaymentsOpen";
 import type { CartView, ShippingOptions } from "@/modules/cart/types/cart";
 import { placeOrder, problemsFrom } from "../api/checkout.api";
 import { trackInitiateCheckout } from "@/modules/tracking/lib/track";
@@ -64,6 +66,7 @@ export function CheckoutPage({ currency }: { currency: string }) {
   const [placing, setPlacing] = useState(false);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const attemptKey = useRef(newIdempotencyKey());
+  const paymentsOpen = usePaymentsOpen(currency);
 
   // A signed-in customer's saved addresses (the default one is chosen to start with)
   const customerId = customer?.id;
@@ -198,6 +201,18 @@ export function CheckoutPage({ currency }: { currency: string }) {
     );
   }
   if (!hasItems) return <EmptyBag />;
+  // No online payment for this currency yet: don't take details and hold stock for an order
+  // that can't be paid
+  if (paymentsOpen === false && !placed) {
+    return (
+      <div className="mx-auto max-w-lg space-y-5 text-center">
+        <PaymentsClosedNote />
+        <Link href="/cart" className="inline-block text-sm underline underline-offset-4 hover:text-gold">
+          ← Back to your bag
+        </Link>
+      </div>
+    );
+  }
 
   const view = priced ?? cart;
   return (
